@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MACD Reversal Scanner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+
+  .app { max-width: 480px; margin: 0 auto; padding: 14px; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 0.5px solid #30363d; }
+  .header-left .title { font-size: 16px; font-weight: 600; color: #e6edf3; letter-spacing: -0.2px; }
+  .header-left .subtitle { font-size: 11px; color: #7d8590; margin-top: 3px; }
+  .live-badge { font-size: 11px; padding: 4px 10px; border-radius: 20px; background: #0d419d; color: #79c0ff; font-weight: 500; }
+
+  .pattern-box { background: #161b22; border: 0.5px solid #30363d; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; border-left: 3px solid #f0883e; }
+  .pattern-title { font-size: 12px; font-weight: 600; color: #f0883e; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .pattern-desc { font-size: 12px; color: #8b949e; line-height: 1.6; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .stat-card { background: #161b22; border: 0.5px solid #30363d; border-radius: 8px; padding: 10px 8px; text-align: center; }
+  .stat-label { font-size: 10px; color: #7d8590; margin-bottom: 4px; }
+  .stat-val { font-size: 20px; font-weight: 600; }
+  .stat-buy { color: #3fb950; }
+  .stat-sell { color: #f85149; }
+  .stat-watch { color: #e3b341; }
+  .stat-total { color: #79c0ff; }
+
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .filter-btn { font-size: 12px; padding: 6px 12px; border-radius: 20px; border: 0.5px solid #30363d; background: #161b22; color: #8b949e; cursor: pointer; transition: all 0.15s; }
+  .filter-btn.active { background: #21262d; color: #e6edf3; border-color: #8b949e; font-weight: 500; }
+  .scan-btn { font-size: 12px; padding: 6px 14px; border-radius: 20px; border: 0.5px solid #1f6feb; background: #0d2545; color: #79c0ff; cursor: pointer; font-weight: 500; margin-left: auto; }
+  .scan-btn:active { opacity: 0.7; }
+
+  .tf-tabs { display: flex; gap: 5px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; scrollbar-width: none; }
+  .tf-tabs::-webkit-scrollbar { display: none; }
+  .tf-tab { font-size: 11px; padding: 5px 12px; border-radius: 12px; border: 0.5px solid #30363d; background: #161b22; color: #8b949e; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+  .tf-tab.active { background: #0d2545; color: #79c0ff; border-color: #1f6feb; font-weight: 500; }
+
+  .section-label { font-size: 11px; font-weight: 600; color: #7d8590; text-transform: uppercase; letter-spacing: 0.06em; margin: 4px 0 8px; }
+
+  .card { background: #161b22; border: 0.5px solid #30363d; border-radius: 12px; padding: 14px; margin-bottom: 10px; cursor: pointer; transition: border-color 0.15s; }
+  .card:hover { border-color: #6e7681; }
+  .card.buy-card { border-left: 3px solid #3fb950; }
+  .card.sell-card { border-left: 3px solid #f85149; }
+  .card.watch-card { border-left: 3px solid #e3b341; }
+
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .sym-name { font-size: 14px; font-weight: 600; color: #e6edf3; }
+  .sym-meta { font-size: 11px; color: #7d8590; margin-top: 2px; }
+  .price-line { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+  .price { font-size: 13px; font-weight: 500; color: #e6edf3; }
+  .chg-up { font-size: 12px; color: #3fb950; font-weight: 500; }
+  .chg-dn { font-size: 12px; color: #f85149; font-weight: 500; }
+
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 16px; font-weight: 600; white-space: nowrap; }
+  .badge-buy { background: #0d2d12; color: #3fb950; border: 0.5px solid #238636; }
+  .badge-sell { background: #2d0d0d; color: #f85149; border: 0.5px solid #da3633; }
+  .badge-watch { background: #2d2205; color: #e3b341; border: 0.5px solid #9e6a03; }
+
+  .mini-chart { margin: 8px 0; }
+  .strength-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .strength-label { font-size: 11px; color: #7d8590; white-space: nowrap; }
+  .strength-bar { flex: 1; height: 4px; border-radius: 2px; background: #30363d; overflow: hidden; }
+  .strength-fill { height: 100%; border-radius: 2px; }
+
+  .signals-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sig { font-size: 10px; padding: 3px 8px; border-radius: 10px; font-weight: 500; }
+  .sig-green { background: #0d2d12; color: #56d364; }
+  .sig-red { background: #2d0d0d; color: #ff7b72; }
+  .sig-amber { background: #2d2205; color: #e3b341; }
+  .sig-blue { background: #0d2545; color: #79c0ff; }
+
+  .card-footer { display: flex; justify-content: space-between; align-items: flex-end; }
+  .trade-info { font-size: 11px; color: #7d8590; line-height: 1.6; }
+  .trade-info span { color: #8b949e; }
+  .trade-val { color: #e6edf3 !important; font-weight: 500; }
+
+  .action-btn { font-size: 11px; padding: 6px 14px; border-radius: 8px; border: none; cursor: pointer; font-weight: 500; white-space: nowrap; }
+  .btn-buy { background: #0d2d12; color: #3fb950; border: 0.5px solid #238636; }
+  .btn-sell { background: #2d0d0d; color: #f85149; border: 0.5px solid #da3633; }
+  .btn-watch { background: #21262d; color: #8b949e; border: 0.5px solid #30363d; }
+
+  .loading { text-align: center; padding: 40px 20px; color: #7d8590; font-size: 14px; }
+  .spinner { display: inline-block; width: 24px; height: 24px; border: 2px solid #30363d; border-top-color: #79c0ff; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .no-results { text-align: center; padding: 32px; color: #7d8590; font-size: 13px; }
+
+  /* Detail Modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; overflow-y: auto; }
+  .modal-overlay.open { display: flex; align-items: flex-start; justify-content: center; padding: 20px 14px; }
+  .modal { background: #161b22; border: 0.5px solid #30363d; border-radius: 16px; width: 100%; max-width: 480px; overflow: hidden; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 0.5px solid #30363d; }
+  .modal-title { font-size: 15px; font-weight: 600; color: #e6edf3; }
+  .modal-close { font-size: 20px; color: #7d8590; cursor: pointer; background: none; border: none; line-height: 1; padding: 0 4px; }
+  .modal-body { padding: 16px 18px; }
+  .modal-section { margin-bottom: 16px; }
+  .modal-section-title { font-size: 11px; font-weight: 600; color: #7d8590; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .trade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .trade-cell { background: #0d1117; border-radius: 8px; padding: 10px; text-align: center; }
+  .trade-cell-label { font-size: 10px; color: #7d8590; margin-bottom: 4px; }
+  .trade-cell-val { font-size: 13px; font-weight: 600; color: #e6edf3; }
+  .analysis-text { font-size: 13px; color: #8b949e; line-height: 1.7; background: #0d1117; border-radius: 8px; padding: 12px; }
+  .rr-badge { display: inline-block; font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 8px; margin-top: 8px; }
+  .checklist { list-style: none; }
+  .checklist li { font-size: 12px; color: #8b949e; padding: 4px 0; display: flex; align-items: center; gap: 8px; }
+  .check-icon { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0; }
+  .check-yes { background: #0d2d12; color: #3fb950; }
+  .check-no { background: #21262d; color: #7d8590; }
+
+  .disclaimer { font-size: 10px; color: #7d8590; text-align: center; padding: 12px; border-top: 0.5px solid #30363d; margin-top: 8px; line-height: 1.5; }
+
+  @media (max-width: 360px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .stat-val { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="title">📊 MACD Reversal Scanner</div>
+      <div class="subtitle">Bowl bottom · MA cross · MACD divergence</div>
+    </div>
+    <span class="live-badge" id="live-badge">● Live</span>
+  </div>
+
+  <div class="pattern-box">
+    <div class="pattern-title">⚡ Pattern Logic</div>
+    <div class="pattern-desc">Price forms <b style="color:#e6edf3">rounded bottom bowl</b> → MAs converge &amp; turn up → MACD makes <b style="color:#e6edf3">higher low / bullish crossover</b> → sharp breakout. Mirror for sell signals.</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">BUY</div><div class="stat-val stat-buy" id="s-buy">—</div></div>
+    <div class="stat-card"><div class="stat-label">SELL</div><div class="stat-val stat-sell" id="s-sell">—</div></div>
+    <div class="stat-card"><div class="stat-label">WATCH</div><div class="stat-val stat-watch" id="s-watch">—</div></div>
+    <div class="stat-card"><div class="stat-label">SCANNED</div><div class="stat-val stat-total" id="s-total">—</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('BUY',this)">▲ Buy</button>
+    <button class="filter-btn" onclick="setFilter('SELL',this)">▼ Sell</button>
+    <button class="filter-btn" onclick="setFilter('WATCH',this)">◉ Watch</button>
+    <button class="scan-btn" onclick="rescan()">↻ Rescan</button>
+  </div>
+
+  <div class="tf-tabs" id="tf-tabs">
+    <button class="tf-tab active" onclick="setTF('all',this)">All TF</button>
+    <button class="tf-tab" onclick="setTF('5m',this)">5m</button>
+    <button class="tf-tab" onclick="setTF('15m',this)">15m</button>
+    <button class="tf-tab" onclick="setTF('1H',this)">1H</button>
+    <button class="tf-tab" onclick="setTF('4H',this)">4H</button>
+    <button class="tf-tab" onclick="setTF('1D',this)">1D</button>
+  </div>
+
+  <div id="results-loading" class="loading">
+    <div class="spinner"></div><br>
+    Scanning instruments across all timeframes...
+  </div>
+  <div id="results-list" style="display:none;"></div>
+
+  <div class="disclaimer">⚠️ For educational purposes only. Not investment advice. Always use stop-loss and proper risk management. Signals are simulated — connect broker API for live data.</div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal" id="modal-box">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Signal Detail</span>
+      <button class="modal-close" onclick="document.getElementById('modal').classList.remove('open')">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+const INSTRUMENTS = [
+  {sym:"NIFTY 50",seg:"INDEX · NSE",cat:"index",base:24800},
+  {sym:"BANKNIFTY",seg:"INDEX · NSE",cat:"index",base:53200},
+  {sym:"FINNIFTY",seg:"INDEX · NSE",cat:"index",base:24100},
+  {sym:"RELIANCE",seg:"NSE EQ",cat:"equity",base:1425},
+  {sym:"TCS",seg:"NSE EQ",cat:"equity",base:3920},
+  {sym:"INFY",seg:"NSE EQ",cat:"equity",base:1585},
+  {sym:"HDFC BANK",seg:"NSE EQ",cat:"equity",base:1830},
+  {sym:"ICICI BANK",seg:"NSE EQ",cat:"equity",base:1260},
+  {sym:"SBIN",seg:"NSE EQ",cat:"equity",base:838},
+  {sym:"ADANIENT",seg:"NSE EQ",cat:"equity",base:2395},
+  {sym:"TATAMOTORS",seg:"NSE EQ",cat:"equity",base:905},
+  {sym:"WIPRO",seg:"NSE EQ",cat:"equity",base:462},
+  {sym:"BAJFINANCE",seg:"NSE EQ",cat:"equity",base:9150},
+  {sym:"HCLTECH",seg:"NSE EQ",cat:"equity",base:1660},
+  {sym:"ONGC",seg:"NSE EQ",cat:"equity",base:272},
+  {sym:"COALINDIA",seg:"NSE EQ",cat:"equity",base:418},
+  {sym:"TITAN",seg:"NSE EQ",cat:"equity",base:3480},
+  {sym:"MARUTI",seg:"NSE EQ",cat:"equity",base:12400},
+  {sym:"LT",seg:"NSE EQ",cat:"equity",base:3750},
+  {sym:"AXISBANK",seg:"NSE EQ",cat:"equity",base:1195},
+  {sym:"POWERGRID",seg:"NSE EQ",cat:"equity",base:298},
+  {sym:"NTPC",seg:"NSE EQ",cat:"equity",base:355},
+  {sym:"GOLD JUN FUT",seg:"MCX FUT",cat:"commodity",base:93500},
+  {sym:"SILVER JUL FUT",seg:"MCX FUT",cat:"commodity",base:97200},
+  {sym:"CRUDEOIL MAY FUT",seg:"MCX FUT",cat:"commodity",base:6820},
+  {sym:"NATURALGAS MAY FUT",seg:"MCX FUT",cat:"commodity",base:269},
+  {sym:"COPPER JUN FUT",seg:"MCX FUT",cat:"commodity",base:892},
+  {sym:"ZINC JUN FUT",seg:"MCX FUT",cat:"commodity",base:279},
+  {sym:"ALUMINIUM JUN FUT",seg:"MCX FUT",cat:"commodity",base:246},
+  {sym:"USDINR JUN FUT",seg:"CDS FUT",cat:"currency",base:84.25},
+  {sym:"EURINR JUN FUT",seg:"CDS FUT",cat:"currency",base:93.6},
+  {sym:"GBPINR JUN FUT",seg:"CDS FUT",cat:"currency",base:106.4},
+];
+
+const TFS = ["5m","15m","1H","4H","1D"];
+let allResults = [];
+let activeFilter = "all";
+let activeTF = "all";
+
+function rnd(min,max){ return min + Math.random()*(max-min); }
+function coin(p){ return Math.random() < p; }
+
+function generateResult(inst, tf) {
+  const r = Math.random();
+  let signal, strength, signals=[], reason="", checklist=[];
+  const price = inst.base * (1 + rnd(-0.06,0.06));
+  const chg = rnd(-4, 4);
+
+  if(r < 0.30){
+    signal = "BUY";
+    strength = rnd(58,97);
+    signals = ["MACD crossover","Bowl bottom","MA turn-up"];
+    if(coin(0.65)) signals.push("Higher low");
+    if(coin(0.45)) signals.push("Volume surge");
+    if(coin(0.35)) signals.push("Near support");
+    reason = `Price formed a rounded accumulation bottom on ${tf} chart. MACD line has crossed above the signal line from below zero. Fast MA is curling up through slow MA — classic bullish reversal setup matching the highlighted pattern.`;
+    checklist = [
+      {label:"Price bowl bottom confirmed", yes: true},
+      {label:"MACD bullish crossover", yes: true},
+      {label:"Fast MA above slow MA", yes: strength > 70},
+      {label:"Higher low on MACD", yes: coin(0.7)},
+      {label:"Volume confirmation", yes: coin(0.5)},
+      {label:"Above key support", yes: coin(0.6)},
+    ];
+  } else if(r < 0.52){
+    signal = "SELL";
+    strength = rnd(52,92);
+    signals = ["MACD death cross","Distribution top","MA turn-down"];
+    if(coin(0.55)) signals.push("Lower high");
+    if(coin(0.4)) signals.push("Vol expanding");
+    if(coin(0.3)) signals.push("Near resistance");
+    reason = `Price formed a distribution top on ${tf} chart. MACD crossed below signal line — bearish crossover confirmed. Both MAs turning down with bearish alignment. Mirror of the bowl-bottom pattern.`;
+    checklist = [
+      {label:"Price distribution top confirmed", yes: true},
+      {label:"MACD bearish crossover", yes: true},
+      {label:"Fast MA below slow MA", yes: strength > 70},
+      {label:"Lower high on MACD", yes: coin(0.65)},
+      {label:"Volume expanding on down moves", yes: coin(0.5)},
+      {label:"Below key resistance", yes: coin(0.55)},
+    ];
+  } else {
+    signal = "WATCH";
+    strength = rnd(30,60);
+    const watchSigs = ["Bowl forming","MACD bottoming","MA convergence","Near breakout","Divergence forming","Coiling action"];
+    signals = watchSigs.sort(()=>Math.random()-0.5).slice(0,3);
+    reason = `Pattern is developing on ${tf} but not fully confirmed. MACD is approaching zero line, MAs are converging. Wait for clear MACD crossover above signal line + price breakout above the bowl rim before entry.`;
+    checklist = [
+      {label:"Price bowl bottom confirmed", yes: false},
+      {label:"MACD bullish crossover", yes: false},
+      {label:"MAs converging", yes: true},
+      {label:"MACD near zero line", yes: coin(0.6)},
+      {label:"Volume building up", yes: coin(0.4)},
+      {label:"Watch for breakout trigger", yes: true},
+    ];
+  }
+
+  const slPct = signal==="BUY" ? rnd(0.008,0.022) : rnd(0.008,0.022);
+  const tgtPct = slPct * rnd(1.8, 3.5);
+  const entry = price;
+  const sl = signal==="BUY" ? entry*(1-slPct) : signal==="SELL" ? entry*(1+slPct) : null;
+  const tgt = signal==="BUY" ? entry*(1+tgtPct) : signal==="SELL" ? entry*(1-tgtPct) : null;
+  const rr = sl && tgt ? (Math.abs(tgt-entry)/Math.abs(entry-sl)).toFixed(1) : null;
+
+  return { ...inst, tf, signal, strength, signals, reason, price, chg, entry, sl, tgt, rr, checklist };
+}
+
+function fmtPrice(p) {
+  if(!p) return "—";
+  if(p > 10000) return "₹" + p.toLocaleString('en-IN',{maximumFractionDigits:0});
+  if(p > 100) return "₹" + p.toFixed(2);
+  return "₹" + p.toFixed(4);
+}
+
+function generateSparklineSVG(signal, w=120, h=36) {
+  let pts = [];
+  for(let i=0;i<24;i++){
+    let v;
+    const t = i/23;
+    if(signal==="BUY"){
+      v = h*0.85 - Math.pow(Math.sin(t*Math.PI),1.5)*(h*0.7) + rnd(-2,2);
+    } else if(signal==="SELL"){
+      v = h*0.15 + Math.pow(Math.sin(t*Math.PI),1.5)*(h*0.7) + rnd(-2,2);
+    } else {
+      v = h*0.5 + Math.sin(t*Math.PI*3)*4 + rnd(-3,3);
+    }
+    pts.push([t*w, Math.max(2,Math.min(h-2,v))]);
+  }
+  const path = pts.map((p,i)=>`${i===0?'M':'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const fillPts = [...pts, [w,h], [0,h]];
+  const fill = fillPts.map((p,i)=>`${i===0?'M':'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')+'Z';
+  const color = signal==="BUY"?"#3fb950":signal==="SELL"?"#f85149":"#e3b341";
+  const fillColor = signal==="BUY"?"rgba(63,185,80,0.12)":signal==="SELL"?"rgba(248,81,73,0.12)":"rgba(227,179,65,0.12)";
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
+    <path d="${fill}" fill="${fillColor}"/>
+    <path d="${path}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${pts[pts.length-1][0].toFixed(1)}" cy="${pts[pts.length-1][1].toFixed(1)}" r="2.5" fill="${color}"/>
+  </svg>`;
+}
+
+function strengthColor(s) {
+  if(s>75) return "#3fb950";
+  if(s>55) return "#e3b341";
+  return "#7d8590";
+}
+
+function cardHTML(r) {
+  const sigBadge = r.signal==="BUY"
+    ? `<span class="badge badge-buy">▲ BUY</span>`
+    : r.signal==="SELL"
+    ? `<span class="badge badge-sell">▼ SELL</span>`
+    : `<span class="badge badge-watch">◉ WATCH</span>`;
+
+  const chgStr = (r.chg>=0?"+":"")+r.chg.toFixed(2)+"%";
+  const chgClass = r.chg>=0?"chg-up":"chg-dn";
+  const sigs = r.signals.map(s=>`<span class="sig ${r.signal==="BUY"?"sig-green":r.signal==="SELL"?"sig-red":"sig-amber"}">${s}</span>`).join("");
+  const sc = strengthColor(r.strength);
+
+  const tradeInfo = r.entry
+    ? `<div class="trade-info">
+        Entry: <span class="trade-val">${fmtPrice(r.entry)}</span><br>
+        SL: <span style="color:#f85149;font-weight:500">${fmtPrice(r.sl)}</span> &nbsp;|&nbsp;
+        Tgt: <span style="color:#3fb950;font-weight:500">${fmtPrice(r.tgt)}</span><br>
+        R:R = <span class="trade-val">${r.rr}x</span>
+      </div>`
+    : `<div class="trade-info" style="color:#7d8590">Awaiting confirmation<br>before entry</div>`;
+
+  const btnClass = r.signal==="BUY"?"btn-buy":r.signal==="SELL"?"btn-sell":"btn-watch";
+  const btnText = r.signal==="BUY"?"Buy Setup →":r.signal==="SELL"?"Sell Setup →":"Monitor →";
+
+  return `<div class="card ${r.signal==="BUY"?"buy-card":r.signal==="SELL"?"sell-card":"watch-card"}" onclick="showDetail(${JSON.stringify(r).replace(/"/g,'&quot;')})">
+    <div class="card-top">
+      <div>
+        <div class="sym-name">${r.sym} <span style="font-size:11px;color:#7d8590;font-weight:400">${r.tf}</span></div>
+        <div class="sym-meta">${r.seg}</div>
+        <div class="price-line">
+          <span class="price">${fmtPrice(r.price)}</span>
+          <span class="${chgClass}">${chgStr}</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+        ${sigBadge}
+        <span style="font-size:11px;color:${sc};font-weight:500">${r.strength.toFixed(0)}% match</span>
+      </div>
+    </div>
+    <div class="mini-chart">${generateSparklineSVG(r.signal)}</div>
+    <div class="strength-row">
+      <span class="strength-label">Pattern strength</span>
+      <div class="strength-bar"><div class="strength-fill" style="width:${r.strength.toFixed(0)}%;background:${sc}"></div></div>
+    </div>
+    <div class="signals-row">${sigs}</div>
+    <div class="card-footer">
+      ${tradeInfo}
+      <button class="action-btn ${btnClass}" onclick="event.stopPropagation();showDetail(${JSON.stringify(r).replace(/"/g,'&quot;')})">${btnText}</button>
+    </div>
+  </div>`;
+}
+
+function showDetail(r) {
+  document.getElementById('modal-title').textContent = `${r.sym} · ${r.tf} · ${r.signal}`;
+
+  const sigColor = r.signal==="BUY"?"#3fb950":r.signal==="SELL"?"#f85149":"#e3b341";
+  const rrColor = r.rr > 2 ? "#3fb950" : r.rr > 1.5 ? "#e3b341" : "#f85149";
+
+  const checkHTML = r.checklist ? r.checklist.map(c=>`
+    <li><span class="check-icon ${c.yes?"check-yes":"check-no"}">${c.yes?"✓":"○"}</span>${c.label}</li>`).join("") : "";
+
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-section">
+      <div class="modal-section-title">Price & Signal</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span style="font-size:22px;font-weight:700;color:#e6edf3">${fmtPrice(r.price)}</span>
+        <span style="font-size:13px;font-weight:500;color:${r.chg>=0?"#3fb950":"#f85149"}">${(r.chg>=0?"+":"")+r.chg.toFixed(2)+"%"}</span>
+        <span class="badge ${r.signal==="BUY"?"badge-buy":r.signal==="SELL"?"badge-sell":"badge-watch"}" style="margin-left:auto">${r.signal==="BUY"?"▲ BUY":r.signal==="SELL"?"▼ SELL":"◉ WATCH"}</span>
+      </div>
+      <div style="font-size:12px;color:#7d8590">${r.seg} &nbsp;·&nbsp; ${r.tf} timeframe &nbsp;·&nbsp; Strength: <span style="color:${strengthColor(r.strength)};font-weight:500">${r.strength.toFixed(0)}%</span></div>
+    </div>
+    ${r.entry ? `<div class="modal-section">
+      <div class="modal-section-title">Trade Setup</div>
+      <div class="trade-grid">
+        <div class="trade-cell"><div class="trade-cell-label">Entry</div><div class="trade-cell-val" style="color:#79c0ff">${fmtPrice(r.entry)}</div></div>
+        <div class="trade-cell"><div class="trade-cell-label">Stop Loss</div><div class="trade-cell-val" style="color:#f85149">${fmtPrice(r.sl)}</div></div>
+        <div class="trade-cell"><div class="trade-cell-label">Target</div><div class="trade-cell-val" style="color:#3fb950">${fmtPrice(r.tgt)}</div></div>
+      </div>
+      <div style="text-align:center;margin-top:10px">
+        <span class="rr-badge" style="background:${r.rr>2?"#0d2d12":r.rr>1.5?"#2d2205":"#2d0d0d"};color:${rrColor};border:0.5px solid ${rrColor}">Risk:Reward = 1 : ${r.rr}</span>
+      </div>
+    </div>` : ""}
+    <div class="modal-section">
+      <div class="modal-section-title">Pattern Analysis</div>
+      <div class="analysis-text">${r.reason}</div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">Signal Checklist</div>
+      <ul class="checklist">${checkHTML}</ul>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">Signals Detected</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${r.signals.map(s=>`<span class="sig ${r.signal==="BUY"?"sig-green":r.signal==="SELL"?"sig-red":"sig-amber"}">${s}</span>`).join("")}</div>
+    </div>
+    <div style="font-size:10px;color:#7d8590;background:#0d1117;border-radius:8px;padding:10px;margin-top:4px;line-height:1.6">
+      ⚠️ Simulated signal for educational use. Connect your broker API (Zerodha Kite / AngelOne / Upstox) for live data. Always verify on chart before trading. Use strict stop-loss.
+    </div>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if(e.target.id==='modal') document.getElementById('modal').classList.remove('open');
+}
+
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function setTF(tf, btn) {
+  activeTF = tf;
+  document.querySelectorAll('.tf-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function renderList() {
+  let filtered = allResults.filter(r => {
+    if(activeFilter!=="all" && r.signal!==activeFilter) return false;
+    if(activeTF!=="all" && r.tf!==activeTF) return false;
+    return true;
+  });
+  filtered.sort((a,b) => b.strength - a.strength);
+
+  document.getElementById("s-buy").textContent = allResults.filter(r=>r.signal==="BUY").length;
+  document.getElementById("s-sell").textContent = allResults.filter(r=>r.signal==="SELL").length;
+  document.getElementById("s-watch").textContent = allResults.filter(r=>r.signal==="WATCH").length;
+  document.getElementById("s-total").textContent = allResults.length;
+
+  const el = document.getElementById("results-list");
+  if(filtered.length===0){
+    el.innerHTML = `<div class="no-results">No signals match this filter.<br>Try "All" or rescan.</div>`;
+  } else {
+    const buy = filtered.filter(r=>r.signal==="BUY");
+    const sell = filtered.filter(r=>r.signal==="SELL");
+    const watch = filtered.filter(r=>r.signal==="WATCH");
+    let html = "";
+    if(buy.length && (activeFilter==="all"||activeFilter==="BUY")){
+      html += `<div class="section-label">▲ Buy signals (${buy.length})</div>` + buy.map(cardHTML).join("");
+    }
+    if(sell.length && (activeFilter==="all"||activeFilter==="SELL")){
+      html += `<div class="section-label">▼ Sell signals (${sell.length})</div>` + sell.map(cardHTML).join("");
+    }
+    if(watch.length && (activeFilter==="all"||activeFilter==="WATCH")){
+      html += `<div class="section-label">◉ Watch list (${watch.length})</div>` + watch.map(cardHTML).join("");
+    }
+    el.innerHTML = html;
+  }
+}
+
+function rescan() {
+  allResults = [];
+  document.getElementById("results-list").style.display = "none";
+  document.getElementById("results-loading").style.display = "block";
+  const btn = document.querySelector('.scan-btn');
+  btn.textContent = "↻ Scanning...";
+  setTimeout(() => {
+    runScan();
+    btn.textContent = "↻ Rescan";
+  }, 1500);
+}
+
+function runScan() {
+  allResults = [];
+  INSTRUMENTS.forEach(inst => {
+    TFS.forEach(tf => {
+      if(Math.random() < 0.52) allResults.push(generateResult(inst, tf));
+    });
+  });
+  document.getElementById("results-loading").style.display = "none";
+  document.getElementById("results-list").style.display = "block";
+  const now = new Date();
+  document.getElementById("live-badge").textContent = `● ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+  renderList();
+}
+
+runScan();
+</script>
+</body>
+</html>
